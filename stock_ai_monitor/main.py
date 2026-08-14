@@ -279,6 +279,49 @@ def _extract_confidence(report: str) -> Optional[int]:
     return None
 
 
+def run_monitor_loop(
+    cfg: Dict[str, Any],
+    agents: Dict[str, Any],
+    db: MemoryDB,
+    poll_interval: int,
+    stock_pool: List[Dict[str, str]],
+    stop_event: Optional[Any] = None,
+) -> None:
+    """
+    定时轮询分析主循环（可被外部停止）。
+
+    供命令行 main() 与 GUI 共同调用。stop_event 为
+    threading.Event 时，通过其 wait() 实现可即时中断的休眠。
+
+    :param cfg: 配置字典
+    :param agents: 6 个 Agent 实例字典
+    :param db: 记忆库
+    :param poll_interval: 轮询间隔（秒）
+    :param stock_pool: 股票池列表
+    :param stop_event: 停止事件（threading.Event），可为 None
+    """
+    while True:
+        if stop_event is not None and stop_event.is_set():
+            logger.info("收到停止信号，退出轮询。")
+            break
+        round_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        logger.info(">>>>>> 开始 %d 只股票分析轮询，时间: %s <<<<<<", len(stock_pool), round_time)
+        for stock in stock_pool:
+            try:
+                analyze_one_stock(stock, cfg, agents, db)
+            except Exception as exc:  # noqa: BLE001 单只股票异常不中断整体
+                logger.exception("[%s] 该股票分析过程异常: %s", stock.get("code"), exc)
+        logger.info("本轮分析完成，休眠 %d 秒后进入下一轮。", poll_interval)
+
+        # 用 stop_event.wait 休眠，可即时响应停止请求
+        if stop_event is not None:
+            if stop_event.wait(poll_interval):
+                logger.info("收到停止信号，退出轮询。")
+                break
+        else:
+            time.sleep(poll_interval)
+
+
 def main() -> None:
     """主入口：加载配置并启动定时轮询分析。"""
     cfg = load_config()
@@ -301,16 +344,14 @@ def main() -> None:
     logger.info("LLM 服务商: %s | 模型: %s", cfg["llm"].get("provider"), llm.model_name)
 
     try:
-        while True:
-            round_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            logger.info(">>>>>> 开始第 %d 只股票分析轮询，时间: %s <<<<<<", len(stock_pool), round_time)
-            for stock in stock_pool:
-                try:
-                    analyze_one_stock(stock, cfg, agents, db)
-                except Exception as exc:  # noqa: BLE001 单只股票异常不中断整体
-                    logger.exception("[%s] 该股票分析过程异常: %s", stock.get("code"), exc)
-            logger.info("本轮分析完成，休眠 %d 秒后进入下一轮。", poll_interval)
-            time.sleep(poll_interval)
+        run_monitor_loop(
+            cfg=cfg,
+            agents=agents,
+            db=db,
+            poll_interval=poll_interval,
+            stock_pool=stock_pool,
+            stop_event=None,
+        )
     except KeyboardInterrupt:
         logger.info("收到中断信号，程序退出。")
     finally:

@@ -109,6 +109,52 @@ python main.py
 - 报告在**控制台打印**，同时保存为 `output_report/代码_名称_时间戳.md`；
 - 分析报告与经验摘要写入 `memory_review/stock_memory.db`（sqlite）。
 
+### 5.1 图形界面启动（推荐，直接配置参数）
+
+无需手改配置文件，双击/运行图形界面即可配置 API、股票池与轮询间隔：
+
+```bash
+python gui_main.py
+```
+
+界面功能：
+- **LLM 配置**：下拉快速选择服务商（DeepSeek / 智谱GLM / 通义千问 / 字节豆包），自动填充 base_url 与默认模型；也可手动填写 API Key / Base URL / 模型名；
+- **轮询间隔**：直接输入秒数（低于 300 秒会被自动修正为 300）；
+- **股票池**：支持添加（代码+名称）与删除选中；
+- **一键启动/停止**：后台线程运行轮询，日志实时显示在右侧面板；
+- 点击"启动监控"时自动把界面参数写回 `config.yaml` 与 `.env`。
+
+---
+
+## 5.2 打包为 Windows exe（双击即用）
+
+系统内置 PyInstaller 打包脚本，可生成**单文件 exe**，无需安装 Python 环境即可运行。
+
+### 打包步骤（在 Windows 上执行）
+```bash
+cd stock_ai_monitor
+build_exe.bat
+# 或手动执行：
+pip install pyinstaller
+pyinstaller --noconfirm --clean build_exe.spec
+```
+
+### 运行 exe
+打包完成后，产物位于 `dist\StockAIMonitor.exe`。**首次使用请把以下目录/文件复制到 exe 同目录**（否则找不到配置与提示词）：
+
+```
+StockAIMonitor.exe
+config.yaml
+.env                 # 在编辑器里填入你的真实 API Key
+agent_prompt/        # 6 个 Agent 的提示词
+memory_review/       # sqlite 记忆库（自动创建）
+output_report/       # 报告输出目录（自动创建）
+```
+
+双击 `StockAIMonitor.exe` 即可打开图形界面，在界面里直接配置参数并启动监控。
+
+> 提示：exe 首次启动及打包可能较慢属正常现象；akshare 数据量较大，包体会偏大（约几百 MB）。
+
 ---
 
 ## 6. 报告格式
