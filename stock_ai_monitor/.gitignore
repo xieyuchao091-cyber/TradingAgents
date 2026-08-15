@@ -1,0 +1,24 @@
+# 密钥与环境文件
+.env
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# sqlite 数据库
+*.db
+*.sqlite3
+
+# 自动生成的分析报告
+output_report/*.md
+!output_report/.gitkeep
+
+# 日志
+*.log
+
+# IDE
+.idea/
+.vscode/
